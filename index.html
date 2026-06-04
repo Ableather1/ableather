@@ -965,6 +965,16 @@ footer {
               <div class="afrow"><div class="afg"><label>Stat 2 Value</label><input type="text" id="e-s2n" value="SA8000"></div><div class="afg"><label>Stat 2 Label</label><input type="text" id="e-s2l" value="Certified"></div></div>
               <div class="afrow"><div class="afg"><label>Stat 3 Value</label><input type="text" id="e-s3n" value="9+"></div><div class="afg"><label>Stat 3 Label</label><input type="text" id="e-s3l" value="Buyer Audits"></div></div>
               <div class="abtn-row"><button class="abtn green" id="save-hero-btn">&#10003; Apply to Website</button></div>
+              <hr class="adm-divider">
+              <p style="font-family:'Playfair Display',serif;color:var(--brown);font-size:1rem;font-weight:700;margin-bottom:8px;">Hero Background Image</p>
+              <p style="font-size:0.78rem;color:#888;margin-bottom:14px;">Upload a new image to replace the hero section background. Leave blank to keep current.</p>
+              <div class="adm-img-row">
+                <img class="adm-img-thumb" id="hero-img-thumb" alt="Hero">
+                <div style="flex:1;">
+                  <label style="font-size:0.72rem;font-weight:700;color:#1C1008;display:block;margin-bottom:4px;">Hero Image (recommended: wide landscape)</label>
+                  <input type="file" id="hero-img-upload" accept="image/*">
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1209,6 +1219,9 @@ async function loadFromSupabase() {
         imgMain: sc.about_img_main_url || '',
         imgSub1: sc.about_img_sub1_url || '',
         imgSub2: sc.about_img_sub2_url || ''
+      };
+      STATE.hero = {
+        imgUrl: sc.hero_img_url || ''
       };
     }
     if (prodRes.data && prodRes.data.length) {
@@ -2594,7 +2607,10 @@ document.addEventListener('DOMContentLoaded', async function() {
   } catch(e) { console.warn('Supabase load failed, using defaults:', e); }
 
   var hi=document.getElementById('hero-img');
-  if(hi) hi.src=(STATE.about && STATE.about.imgMain) || IMGS['about_who'] || '';
+  if(hi) hi.src=(STATE.hero && STATE.hero.imgUrl) || (STATE.about && STATE.about.imgMain) || IMGS['about_who'] || '';
+  /* Also reflect in admin thumb if present */
+  var ht=document.getElementById('hero-img-thumb');
+  if(ht && hi && hi.src) ht.src = hi.src;
 
   renderAll();
 
@@ -2737,6 +2753,30 @@ document.addEventListener('DOMContentLoaded', async function() {
   wireAboutUpload('about-img-main','imgMain');
   wireAboutUpload('about-img-sub1','imgSub1');
   wireAboutUpload('about-img-sub2','imgSub2');
+
+  /* Hero image uploader */
+  var heroInp = document.getElementById('hero-img-upload');
+  if (heroInp) heroInp.addEventListener('change', async function() {
+    var f = this.files[0]; if(!f) return;
+    toast('Uploading hero image...');
+    try {
+      var url = await uploadImageToStorage(f, 'hero');
+      if (url) {
+        if(!STATE.hero) STATE.hero = {imgUrl:''};
+        STATE.hero.imgUrl = url;
+        var hi = document.getElementById('hero-img');
+        if (hi) hi.src = url;
+        var ht = document.getElementById('hero-img-thumb');
+        if (ht) ht.src = url;
+        await dbUpdateSiteContent({hero_img_url: url});
+        toast('Hero image updated');
+      }
+    } catch(e) {
+      console.error('Hero upload failed:', e);
+      toast('Upload failed');
+    }
+    this.value = '';
+  });
 });
 
 
